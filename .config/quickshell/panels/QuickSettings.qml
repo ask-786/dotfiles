@@ -431,6 +431,7 @@ Drawer {
                     visible: Stats.iface !== ""
 
                     Row {
+                        id: rates
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
 
@@ -441,9 +442,14 @@ Drawer {
                         StyledText { text: Stats.formatRate(Stats.txRate); font.pixelSize: Theme.fontSize - 1 }
                     }
 
+                    // Shares the row with the rates: cut from the left so the
+                    // address stays readable when the rates are wide.
                     StyledText {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, parent.width - rates.width - 12)
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideLeft
                         text: Stats.ipAddr ? `${Stats.iface} · ${Stats.ipAddr}` : Stats.iface
                         color: Theme.fgDim
                         font.pixelSize: Theme.fontSize - 2

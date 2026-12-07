@@ -7,7 +7,7 @@ import Quickshell
 // translucent white buttons with 3px corners. Bar and popups share it.
 Singleton {
     readonly property string font: "GeistMono Nerd Font Propo"
-    readonly property int fontSize: 14
+    readonly property int fontSize: 15
     readonly property int barFontSize: 15
 
     // Backgrounds. Popups are a touch more opaque so text behind them
