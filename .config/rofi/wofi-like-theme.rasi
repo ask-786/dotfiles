@@ -3,7 +3,7 @@
   border-color:     #4c566a;        // Wofi border
   highlight-color:  #343b4c;        // Wofi highlight
   text-color:       #d8dee9;
-  font:             "JetBrainsMono Nerd Font 16";
+  font:             "GeistMono Nerd Font 16";
 }
 
 window {

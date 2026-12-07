@@ -139,8 +139,6 @@ Item {
                     color: ws.isActive || ws.urgent ? Theme.fg : Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.barFontSize
-                    font.hintingPreference: Font.PreferFullHinting
-                    renderType: Text.NativeRendering
 
                     Behavior on color {
                         ColorAnimation { duration: Theme.normal }

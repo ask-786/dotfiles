@@ -69,10 +69,8 @@ Item {
         font.family: Theme.font
         font.pixelSize: Theme.barFontSize
         font.bold: root.bold
-        // Native FreeType rendering with full hinting, like GTK/waybar, so
-        // text comes out the same size (Qt's default renderer ignores hinting).
-        font.hintingPreference: Font.PreferFullHinting
-        renderType: Text.NativeRendering
+        // No full hinting: it snapped Geist Mono to the pixel grid and made
+        // it look heavier than the same font in GTK apps and browsers.
 
         Behavior on color {
             ColorAnimation { duration: Theme.normal }

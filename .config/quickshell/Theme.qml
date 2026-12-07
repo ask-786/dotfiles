@@ -3,10 +3,10 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Look of the old waybar (style.css): flat dark background, JetBrains Mono,
+// Look of the old waybar (style.css): flat dark background, Geist Mono,
 // translucent white buttons with 3px corners. Bar and popups share it.
 Singleton {
-    readonly property string font: "JetBrainsMono Nerd Font Propo"
+    readonly property string font: "GeistMono Nerd Font Propo"
     readonly property int fontSize: 14
     readonly property int barFontSize: 15
 
