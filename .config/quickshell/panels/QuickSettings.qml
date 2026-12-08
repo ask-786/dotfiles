@@ -424,35 +424,46 @@ Drawer {
                     }
                 }
 
-                // Network throughput + address
-                Item {
+                // Network and GPU over the last minute, side by side; one
+                // takes the whole row when the other has nothing to show.
+                Row {
+                    id: graphRow
+
+                    readonly property int shown: (Stats.iface !== "" ? 1 : 0) + (Stats.gpuAvailable ? 1 : 0)
+                    readonly property real tileWidth: shown > 1 ? statGrid.cellWidth : width
+
                     width: parent.width
-                    height: 20
-                    visible: Stats.iface !== ""
+                    spacing: statGrid.columnSpacing
+                    visible: shown > 0
 
-                    Row {
-                        id: rates
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
-
-                        Icon { text: Icons.down; size: 16; color: Theme.green }
-                        StyledText { text: Stats.formatRate(Stats.rxRate); font.pixelSize: Theme.fontSize - 1 }
-                        Item { width: 6; height: 1 }
-                        Icon { text: Icons.up; size: 16; color: Theme.green }
-                        StyledText { text: Stats.formatRate(Stats.txRate); font.pixelSize: Theme.fontSize - 1 }
+                    // Rates drop the "/s" to fit half a row.
+                    GraphTile {
+                        width: graphRow.tileWidth
+                        visible: Stats.iface !== ""
+                        leftIcon: Icons.down
+                        leftIconColor: Theme.green
+                        leftText: Stats.formatRate(Stats.rxRate).slice(0, -2)
+                        leftIsValue: true
+                        rightIcon: Icons.up
+                        rightText: Stats.formatRate(Stats.txRate).slice(0, -2)
+                        series: [
+                            { values: Stats.txHistory, color: Theme.fgDim, fill: false },
+                            { values: Stats.rxHistory, color: Theme.green, fill: true }
+                        ]
+                        minMax: 10000 // 10 kB/s
+                        footer: Stats.ipAddr ? `${Stats.iface} · ${Stats.ipAddr}` : Stats.iface
                     }
 
-                    // Shares the row with the rates: cut from the left so the
-                    // address stays readable when the rates are wide.
-                    StyledText {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - rates.width - 12)
-                        horizontalAlignment: Text.AlignRight
-                        elide: Text.ElideLeft
-                        text: Stats.ipAddr ? `${Stats.iface} · ${Stats.ipAddr}` : Stats.iface
-                        color: Theme.fgDim
-                        font.pixelSize: Theme.fontSize - 2
+                    GraphTile {
+                        width: graphRow.tileWidth
+                        visible: Stats.gpuAvailable
+                        leftIcon: Icons.gpu
+                        leftText: "GPU"
+                        rightText: `${Stats.gpu}%`
+                        series: [{ values: Stats.gpuHistory, color: Theme.fgDim, fill: true }]
+                        max: 100
+                        footer: Stats.gpuFreq > 0 ? `${Stats.gpuFreq} MHz` : "Idle"
+                        footerRight: Stats.gpuTemp > 0 ? `${Stats.gpuTemp}°C` : ""
                     }
                 }
             }

@@ -48,6 +48,7 @@ Singleton {
 
     readonly property string cpu: "\u{F0EE0}"
     readonly property string memory: "\u{F035B}"
+    readonly property string gpu: "\u{F08AE}"
     readonly property string thermometer: "\u{F050F}"
     readonly property string down: "\u{F19B3}"
     readonly property string up: "\u{F19B2}"

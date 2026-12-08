@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Polls /proc and /sys for the numbers waybar used to work out by itself:
-// cpu, memory, network throughput/address, temperature and backlight.
+// cpu, memory, gpu, network throughput/address, temperature and backlight.
 Singleton {
     id: root
 
@@ -27,6 +27,19 @@ Singleton {
     property real rxRate: 0 // bytes/s
     property real txRate: 0
 
+    // Last minute of samples, oldest first, for quick settings' graphs.
+    readonly property int historyLength: 60
+    property var rxHistory: []
+    property var txHistory: []
+
+    // GPU: the primary (boot_vga) card, read from sysfs only. Drivers
+    // without a busy counter there (nvidia) leave gpuAvailable false.
+    readonly property bool gpuAvailable: _gpuBusyPath !== ""
+    property int gpu: 0 // % busy
+    property int gpuFreq: 0 // MHz, 0 while the GPU is idle
+    property int gpuTemp: 0 // °C, 0 where there's no sensor (Intel iGPUs)
+    property var gpuHistory: []
+
     property int temp: 0 // °C
     property int brightness: 0 // %
 
@@ -36,6 +49,9 @@ Singleton {
 
     onDetailedChanged: {
         if (detailed) {
+            // The gpu graph only covers the time the panel has been open.
+            _gpuPrev = null;
+            gpuHistory = [];
             _pollDetails();
         } else {
             _cpuPrev = null;
@@ -45,6 +61,13 @@ Singleton {
     property var _cpuPrev: null
     property var _netPrev: null
     property string _tempPath: ""
+    // "busy" (amdgpu: a percentage) or "idle" (i915/xe: a millisecond
+    // counter of time spent idle, so busy = 1 - Δidle/Δt).
+    property string _gpuKind: ""
+    property string _gpuBusyPath: ""
+    property string _gpuFreqPath: ""
+    property string _gpuTempPath: ""
+    property var _gpuPrev: null
     property string _backlightDir: ""
     property int _brightnessMax: 0
 
@@ -59,6 +82,27 @@ Singleton {
             i++;
         }
         return bytes.toFixed(1) + units[i] + "/s";
+    }
+
+    function _push(history, value) {
+        const next = history.concat([value]);
+        return next.length > historyLength ? next.slice(next.length - historyLength) : next;
+    }
+
+    function _parseGpuBusy(text) {
+        const v = Number(text);
+        if (_gpuKind === "busy") {
+            gpu = Math.round(v);
+        } else {
+            const now = Date.now();
+            const prev = _gpuPrev;
+            _gpuPrev = { idle: v, time: now };
+            // The first read only sets the baseline.
+            if (!prev || now <= prev.time)
+                return;
+            gpu = Math.round(100 * Math.max(0, Math.min(1, 1 - (v - prev.idle) / (now - prev.time))));
+        }
+        gpuHistory = _push(gpuHistory, gpu);
     }
 
     // Slider drags fire fast; run one brightnessctl at a time and apply the
@@ -137,10 +181,8 @@ Singleton {
     }
 
     function _parseNetDev(text) {
-        if (!iface) {
+        if (!iface)
             rxRate = txRate = 0;
-            return;
-        }
         for (const line of text.split("\n")) {
             const parts = line.split(":");
             if (parts.length !== 2 || parts[0].trim() !== iface)
@@ -155,8 +197,10 @@ Singleton {
                 }
             }
             _netPrev = { rx: f[0], tx: f[8], time: now };
-            return;
+            break;
         }
+        rxHistory = _push(rxHistory, rxRate);
+        txHistory = _push(txHistory, txRate);
     }
 
     FileView {
@@ -206,11 +250,40 @@ Singleton {
         }
     }
 
+    FileView {
+        id: gpuBusyFile
+        path: root._gpuBusyPath
+        onLoaded: root._parseGpuBusy(text())
+    }
+
+    FileView {
+        id: gpuFreqFile
+        path: root._gpuFreqPath
+        // amdgpu's hwmon reports Hz, the others MHz.
+        onLoaded: {
+            const v = Number(text());
+            root.gpuFreq = Math.round(v > 1e5 ? v / 1e6 : v);
+        }
+    }
+
+    FileView {
+        id: gpuTempFile
+        path: root._gpuTempPath
+        onLoaded: root.gpuTemp = Math.round(Number(text()) / 1000)
+    }
+
     function _pollDetails() {
         statFile.reload();
         memFile.reload();
         if (_tempPath)
             tempFile.reload();
+        if (_gpuBusyPath) {
+            gpuBusyFile.reload();
+            if (_gpuFreqPath)
+                gpuFreqFile.reload();
+            if (_gpuTempPath)
+                gpuTempFile.reload();
+        }
         if (_backlightDir)
             brightnessFile.reload();
     }
@@ -259,6 +332,20 @@ Singleton {
         command: ["sh", "-c", "for d in /sys/class/hwmon/hwmon*; do case \"$(cat $d/name)\" in coretemp|k10temp|zenpower) echo $d/temp1_input; exit ;; esac; done; echo /sys/class/thermal/thermal_zone0/temp"]
         stdout: StdioCollector {
             onStreamFinished: root._tempPath = text.trim()
+        }
+    }
+
+    Process {
+        running: true
+        command: ["sh", Quickshell.shellPath("scripts/gpu-paths.sh")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const [kind, busy, freq, temp] = text.split("\n");
+                root._gpuKind = kind ?? "";
+                root._gpuFreqPath = freq ?? "";
+                root._gpuTempPath = temp ?? "";
+                root._gpuBusyPath = busy ?? "";
+            }
         }
     }
 
